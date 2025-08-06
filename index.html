@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Вечерний опционный дайджест</title>
+<style>
+@font-face {
+  font-family: 'Inter';
+  src: url('./fonts/Inter-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+  :root{ --bg:#ffffff; --card:#f6f7fb; --text:#111; --muted:#586274; --grid: rgba(0,0,0,.06); }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0e1116; --card:#121723; --text:#e6e9ef; --muted:#9aa3b2; --grid: rgba(255,255,255,.08); }
+  }
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:'Inter', system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,'Helvetica Neue',Arial,'Apple Color Emoji','Segoe UI Emoji','Segoe UI Symbol';}
+  .wrap{max-width:900px;margin:0 auto;padding:16px 14px 48px;}
+  .card{background:var(--card);border-radius:14px;padding:16px 18px;margin:12px 0;box-shadow:0 1px 2px rgba(0,0,0,.04);}
+  h1{font-size:18px;margin:8px 0 0 0;}
+  .sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .sec{margin-top:16px}
+  .sec h2{font-size:15px;margin:0 0 8px 0;display:flex;align-items:center;gap:6px}
+  .li{display:flex;gap:8px;margin:4px 0}
+  .btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  button{appearance:none;border:0;border-radius:10px;padding:10px 12px;background:#2a85ff;color:#fff;font-weight:600}
+  .small{background:#ebeef5;color:#111}
+  canvas{max-width:100%}
+  .grid{display:grid;grid-template-columns:1fr;gap:12px}
+  @media (min-width:840px){ .grid{grid-template-columns:1fr 1fr} }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="card" id="card">
+    <h1>📊 Вечерний опционный дайджест <span class="sub" id="tickers">(SPY, QQQ, AAPL)</span></h1>
+    <div class="sub" id="asof">по состоянию на —</div>
+
+    <div class="sec"><h2>📈 GEX</h2><div id="gex"></div></div>
+    <div class="sec"><h2>📉 IV</h2><div id="iv"></div></div>
+    <div class="sec"><h2>📌 Уровни</h2><div id="levels"></div></div>
+    <div class="sec"><h2>🔥 Необычные сделки</h2><div id="uoa"></div></div>
+    <div class="sec"><h2>🔁 Поток OI</h2><div id="oi"></div></div>
+    <div class="sec"><h2>🧲 Прогноз</h2><div id="forecast"></div></div>
+
+    <div class="sec">
+      <h2>📉 Графики: HV30 и текущий IV30</h2>
+      <div class="grid">
+        <div><h3>SPY</h3><canvas id="chart_hv_spy" height="140"></canvas></div>
+        <div><h3>QQQ</h3><canvas id="chart_hv_qqq" height="140"></canvas></div>
+        <div><h3>AAPL</h3><canvas id="chart_hv_aapl" height="140"></canvas></div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>📊 Put/Call Ratio (30д)</h2>
+      <canvas id="chart_pcr" height="120"></canvas>
+    </div>
+
+    <div class="btns">
+      <button id="share">Экспорт в PNG</button>
+      <button class="small" id="copy">Копировать текст</button>
+    </div>
+  </div>
+</div>
+<script>
+async function load() {
+  let data = {};
+  try { const r = await fetch('digest.json', {cache:'no-store'}); data = await r.json(); } catch(e){}
+  function putLines(el, arr){ el.innerHTML = (arr||[]).map(t=>`<div class="li"><div>•</div><div>${t}</div></div>`).join(""); }
+  const grid = getComputedStyle(document.documentElement).getPropertyValue('--grid') || 'rgba(0,0,0,.06)';
+  document.getElementById('asof').textContent = 'по состоянию на ' + (data.asof || '—');
+  ['gex','iv','levels','uoa','oi','forecast'].forEach(k=>putLines(document.getElementById(k), data[k]||['• н/д']));
+
+  function hvChart(canvasId, series, iv_line, label='HV30 %'){
+    if(!series?.dates?.length || !series?.hv?.length) return;
+    const ctx = document.getElementById(canvasId).getContext('2d');
+    const plugins = [];
+    if (iv_line != null){
+      plugins.push({ id:'ivLine_'+canvasId, afterDraw(chart){
+        const y = chart.scales.y.getPixelForValue(iv_line);
+        const ctx = chart.ctx; ctx.save(); ctx.strokeStyle='#c62828'; ctx.setLineDash([6,4]);
+        ctx.beginPath(); ctx.moveTo(chart.chartArea.left,y); ctx.lineTo(chart.chartArea.right,y); ctx.stroke();
+        ctx.fillStyle='#c62828'; ctx.fillText('IV30 (тек.) '+iv_line+'%', chart.chartArea.right-120, y-6); ctx.restore(); } });
+    }
+    new Chart(ctx, { type:'line',
+      data:{ labels:series.dates, datasets:[{label, data:series.hv, borderWidth:2, fill:false, tension:.25}]},
+      options:{ plugins:{ legend:{display:false} }, scales:{ x:{grid:{color:grid}}, y:{grid:{color:grid}, ticks:{callback:v=>v+'%'}} } }, plugins });
+  }
+
+  hvChart('chart_hv_spy',  data.ivhv_spy,  data.ivhv_spy?.iv_latest);
+  hvChart('chart_hv_qqq',  data.ivhv_qqq,  data.ivhv_qqq?.iv_latest);
+  hvChart('chart_hv_aapl', data.ivhv_aapl, data.ivhv_aapl?.iv_latest);
+
+  // ... предшествующий код load() без изменений ...
+  const pcr_dates = data.pcr?.dates || [];
+  const pcr_vals = data.pcr?.values || [];
+  if (pcr_dates.length && pcr_vals.length){
+    const ctx2 = document.getElementById('chart_pcr').getContext('2d');
+    new Chart(ctx2, {
+      type: 'line',
+      data: { labels: pcr_dates, datasets: [{ label: 'PCR', data: pcr_vals, borderWidth: 2, tension: .25 }] },
+      options: { plugins: { legend: { display: false } }, scales: { x: { grid: { color: grid } }, y: { grid: { color: grid } } } }
+    });
+  }
+}
+
+load();
+
+document.getElementById('copy').onclick = async ()=>{
+  const ids = ['gex','iv','levels','uoa','oi','forecast'];
+  const blocks = ids.map(id => Array.from(document.getElementById(id).querySelectorAll('.li')).map(li=>li.innerText).join('\n'));
+  const txt = `📊 Вечерний опционный дайджест (SPY, QQQ, AAPL)
+
+📈 GEX:
+${blocks[0]}
+
+📉 IV:
+${blocks[1]}
+
+📌 Уровни:
+${blocks[2]}
+
+🔥 Необычные сделки:
+${blocks[3]}
+
+🔁 Поток OI:
+${blocks[4]}
+
+🧲 Прогноз:
+${blocks[5]}`;
+  await navigator.clipboard.writeText(txt);
+  alert('Скопировано');
+};
+
+document.getElementById('share').onclick = async ()=>{
+  const node = document.getElementById('card');
+  const rect = node.getBoundingClientRect();
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${rect.width}' height='${rect.height}'>
+    <foreignObject width='100%' height='100%'>${new XMLSerializer().serializeToString(node.cloneNode(true))}</foreignObject></svg>`;
+  const blob = new Blob([svg], {type:"image/svg+xml;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = ()=>{
+    const canvas = document.createElement('canvas'); canvas.width=rect.width*2; canvas.height=rect.height*2;
+    const ctx = canvas.getContext('2d'); ctx.scale(2,2); ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(img,0,0,rect.width,rect.height); URL.revokeObjectURL(url);
+    const link = document.createElement('a'); link.download='digest.png'; link.href=canvas.toDataURL('image/png'); link.click();
+  };
+  img.src = url;
+};
+</script>
+</body>
+</html>
