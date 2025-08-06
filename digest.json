@@ -1,0 +1,40 @@
+{
+  "asof": "—",
+  "gex": [
+    "• SPY: н/д (абсолютные GEX бесплатно недоступны)",
+    "• QQQ: н/д"
+  ],
+  "iv": [
+    "• н/д"
+  ],
+  "levels": [
+    "• SPY Max Pain: н/д",
+    "• QQQ Max Pain: н/д",
+    "• AAPL Max Pain: н/д"
+  ],
+  "uoa": [
+    "• н/д"
+  ],
+  "oi": [
+    "• н/д"
+  ],
+  "forecast": [
+    "• н/д"
+  ],
+  "ivhv_spy": {
+    "dates": [],
+    "hv": [],
+    "iv_latest": null
+  },
+  "ivhv_qqq": {
+    "dates": [],
+    "hv": [],
+    "iv_latest": null
+  },
+  "ivhv_aapl": {
+    "dates": [],
+    "hv": [],
+    "iv_latest": null
+  },
+  "pcr": null
+}
